@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.world.PortalTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:14.634Z" hostname="ADRIANPC" time="0.013">
+  <properties/>
+  <testcase name="igniteFillsACompleteFrame()" classname="com.minecraft.world.PortalTest" time="0.005"/>
+  <testcase name="buildDestinationMakesAStandablePortal()" classname="com.minecraft.world.PortalTest" time="0.003"/>
+  <testcase name="igniteRejectsAnOpenFrame()" classname="com.minecraft.world.PortalTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.item.InventoryTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:13.862Z" hostname="ADRIANPC" time="0.01">
+  <properties/>
+  <testcase name="copyIsIndependent()" classname="com.minecraft.item.InventoryTest" time="0.001"/>
+  <testcase name="consumeOneDecrementsAndEmptiesAtZero()" classname="com.minecraft.item.InventoryTest" time="0.001"/>
+  <testcase name="growStopsAtMaxStackAndReturnsLeftover()" classname="com.minecraft.item.InventoryTest" time="0.002"/>
+  <testcase name="addMergesIntoExistingStackBeforeEmptySlot()" classname="com.minecraft.item.InventoryTest" time="0.001"/>
+  <testcase name="addMergesIntoPartialStackThenOverflowsToEmptySlot()" classname="com.minecraft.item.InventoryTest" time="0.001"/>
+  <testcase name="addSpansMultipleStacks()" classname="com.minecraft.item.InventoryTest" time="0.0"/>
+  <testcase name="addFillsHotbarSlotZeroFirstWhenAllEmpty()" classname="com.minecraft.item.InventoryTest" time="0.0"/>
+  <testcase name="addIgnoresAirAndNonPositiveCounts()" classname="com.minecraft.item.InventoryTest" time="0.0"/>
+  <testcase name="addReturnsLeftoverWhenInventoryFull()" classname="com.minecraft.item.InventoryTest" time="0.0"/>
+  <testcase name="setNormalizesNullToEmpty()" classname="com.minecraft.item.InventoryTest" time="0.0"/>
+  <testcase name="shrinkClampsAtZero()" classname="com.minecraft.item.InventoryTest" time="0.0"/>
+  <testcase name="splitTakesAtMostAvailableCount()" classname="com.minecraft.item.InventoryTest" time="0.0"/>
+  <testcase name="canStackWithRequiresSameIdAndBothNonEmpty()" classname="com.minecraft.item.InventoryTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.physics.AABBTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:14.464Z" hostname="ADRIANPC" time="0.005">
+  <properties/>
+  <testcase name="intersectsIsExclusiveAtBoundaries()" classname="com.minecraft.physics.AABBTest" time="0.001"/>
+  <testcase name="clipXStopsSidewaysMotion()" classname="com.minecraft.physics.AABBTest" time="0.0"/>
+  <testcase name="clipZStopsMotionInBothDirections()" classname="com.minecraft.physics.AABBTest" time="0.001"/>
+  <testcase name="clipYIgnoresBoxOutsideXZRange()" classname="com.minecraft.physics.AABBTest" time="0.0"/>
+  <testcase name="clipYStopsFallingBoxOnTopFace()" classname="com.minecraft.physics.AABBTest" time="0.001"/>
+  <testcase name="touchingBoxesDoNotOverlapButBlockFurtherMotion()" classname="com.minecraft.physics.AABBTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

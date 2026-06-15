@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.net.ServerInventoryTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:14.459Z" hostname="ADRIANPC" time="0.001">
+  <properties/>
+  <testcase name="outOfRangeSlotChangesNothing()" classname="com.minecraft.net.ServerInventoryTest" time="0.0"/>
+  <testcase name="pickupThenPlaceMovesAStackAuthoritatively()" classname="com.minecraft.net.ServerInventoryTest" time="0.0"/>
+  <testcase name="quickMoveHopsHotbarToMainStore()" classname="com.minecraft.net.ServerInventoryTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

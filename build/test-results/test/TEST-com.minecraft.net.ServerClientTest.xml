@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.net.ServerClientTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:13.982Z" hostname="ADRIANPC" time="0.476">
+  <properties/>
+  <testcase name="inventoryIsSentAndClicksAreAuthoritative()" classname="com.minecraft.net.ServerClientTest" time="0.163"/>
+  <testcase name="secondPlayerIsSpawnedForTheFirst()" classname="com.minecraft.net.ServerClientTest" time="0.155"/>
+  <testcase name="loginStreamsChunksAndEchoesBlockChange()" classname="com.minecraft.net.ServerClientTest" time="0.155"/>
+  <system-out><![CDATA[[chat] Inv joined the game
+[server] Inv connected (id 1, 1 online)
+[chat] First joined the game
+[server] First connected (id 1, 1 online)
+[chat] Second joined the game
+[server] Second connected (id 2, 2 online)
+[chat] Tester joined the game
+[server] Tester connected (id 1, 1 online)
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

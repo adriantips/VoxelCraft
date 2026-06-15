@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.village.TradeMechanicsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:14.523Z" hostname="ADRIANPC" time="0.004">
+  <properties/>
+  <testcase name="usesDepleteAndRestockRefills()" classname="com.minecraft.village.TradeMechanicsTest" time="0.001"/>
+  <testcase name="tradingRaisesReputationAndUnlocksTrades()" classname="com.minecraft.village.TradeMechanicsTest" time="0.001"/>
+  <testcase name="simulatedTradeMovesItems()" classname="com.minecraft.village.TradeMechanicsTest" time="0.0"/>
+  <testcase name="emeraldDiscountAppliesOnlyToEmeraldInputs()" classname="com.minecraft.village.TradeMechanicsTest" time="0.0"/>
+  <testcase name="reputationAndHeroDiscountTiers()" classname="com.minecraft.village.TradeMechanicsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

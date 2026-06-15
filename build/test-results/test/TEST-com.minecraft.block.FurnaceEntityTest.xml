@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.block.FurnaceEntityTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:12.949Z" hostname="ADRIANPC" time="0.016">
+  <properties/>
+  <testcase name="fireKeepsBurningAfterInputRunsOutThenDies()" classname="com.minecraft.block.FurnaceEntityTest" time="0.001"/>
+  <testcase name="removingInputResetsCookProgress()" classname="com.minecraft.block.FurnaceEntityTest" time="0.0"/>
+  <testcase name="fullOutputBlocksSmeltingAndFuelUse()" classname="com.minecraft.block.FurnaceEntityTest" time="0.009"/>
+  <testcase name="coalLightsTheFurnaceAndIsConsumed()" classname="com.minecraft.block.FurnaceEntityTest" time="0.001"/>
+  <testcase name="nonSmeltableInputNeverIgnitesFuel()" classname="com.minecraft.block.FurnaceEntityTest" time="0.001"/>
+  <testcase name="mismatchedOutputBlocksSmelting()" classname="com.minecraft.block.FurnaceEntityTest" time="0.0"/>
+  <testcase name="noFuelMeansNoSmelting()" classname="com.minecraft.block.FurnaceEntityTest" time="0.0"/>
+  <testcase name="smeltsOneItemAfterTwoHundredTicks()" classname="com.minecraft.block.FurnaceEntityTest" time="0.0"/>
+  <testcase name="coalSmeltsEightItems()" classname="com.minecraft.block.FurnaceEntityTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.world.PortalGroundTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:14.630Z" hostname="ADRIANPC" time="0.004">
+  <properties/>
+  <testcase name="returnsMinusOneForEmptyColumn()" classname="com.minecraft.world.PortalGroundTest" time="0.001"/>
+  <testcase name="findsTopmostStandableSurface()" classname="com.minecraft.world.PortalGroundTest" time="0.001"/>
+  <testcase name="skipsLavaSurfaces()" classname="com.minecraft.world.PortalGroundTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

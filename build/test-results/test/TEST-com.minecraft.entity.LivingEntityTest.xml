@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.entity.LivingEntityTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:13.009Z" hostname="ADRIANPC" time="0.008">
+  <properties/>
+  <testcase name="deathClampsHealthAtZero()" classname="com.minecraft.entity.LivingEntityTest" time="0.0"/>
+  <testcase name="hurtReducesHealthAndGrantsInvulnerability()" classname="com.minecraft.entity.LivingEntityTest" time="0.002"/>
+  <testcase name="shortFallIsHarmless()" classname="com.minecraft.entity.LivingEntityTest" time="0.001"/>
+  <testcase name="fallDamageScalesWithDistance()" classname="com.minecraft.entity.LivingEntityTest" time="0.001"/>
+  <testcase name="knockbackPushesAwayFromAttacker()" classname="com.minecraft.entity.LivingEntityTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

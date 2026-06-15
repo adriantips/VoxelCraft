@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.minecraft.world.WeatherTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:15.033Z" hostname="ADRIANPC" time="0.011">
+  <properties/>
+  <testcase name="lightningChargesCreeper()" classname="com.minecraft.world.WeatherTest" time="0.002"/>
+  <testcase name="weatherDoesNotTickInDimensionsWithoutSky()" classname="com.minecraft.world.WeatherTest" time="0.0"/>
+  <testcase name="thunderRaisesThunderStrength()" classname="com.minecraft.world.WeatherTest" time="0.001"/>
+  <testcase name="lightningBoltExpiresAfterLifetime()" classname="com.minecraft.world.WeatherTest" time="0.0"/>
+  <testcase name="weatherRollsAFreshSpellWhenDurationExpires()" classname="com.minecraft.world.WeatherTest" time="0.001"/>
+  <testcase name="fireDealsDamageOverTime()" classname="com.minecraft.world.WeatherTest" time="0.0"/>
+  <testcase name="rainStrengthLerpsTowardTarget()" classname="com.minecraft.world.WeatherTest" time="0.001"/>
+  <testcase name="nonAuthoritativeTickNeverRollsWeather()" classname="com.minecraft.world.WeatherTest" time="0.0"/>
+  <testcase name="weatherSurvivesSaveLoad(File)" classname="com.minecraft.world.WeatherTest" time="0.005"/>
+  <testcase name="lightningTurnsPigIntoZombiePigman()" classname="com.minecraft.world.WeatherTest" time="0.001"/>
+  <testcase name="lightningIgnitesNearbyMob()" classname="com.minecraft.world.WeatherTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
