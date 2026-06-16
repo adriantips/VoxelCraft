@@ -13,6 +13,8 @@ public final class DedicatedServer {
     }
 
     public static void run(long seed, int port) {
+        // Load server-side mods (block/item/recipe/event registrations) headless.
+        com.minecraft.mod.ModLoader.scan();
         Server server = new Server(seed);
         try {
             server.bind(port);

@@ -42,12 +42,41 @@ public final class Smelting {
         FUEL_TICKS.put(ItemRegistry.WOODEN_HOE, 200);
     }
 
+    /** Per-input smelt-time overrides registered by mods; default is SMELT_TICKS. */
+    private static final Map<Integer, Integer> TICKS = new HashMap<>();
+    private static final java.util.Set<Integer> MOD_INPUTS = new java.util.LinkedHashSet<>();
+
     private Smelting() {
     }
 
     /** The item id this input smelts into, or 0 when it is not smeltable. */
     public static int result(int id) {
         return RESULTS.getOrDefault(id, 0);
+    }
+
+    /** Smelt duration in ticks for an input, defaulting to {@link #SMELT_TICKS}. */
+    public static int ticksFor(int input) {
+        return TICKS.getOrDefault(input, SMELT_TICKS);
+    }
+
+    // ---- Mod registration ----------------------------------------------------
+
+    /** Adds or overrides a smelting recipe (used by the mod recipe registry). */
+    public static void addRecipe(int input, int output, int ticks) {
+        RESULTS.put(input, output);
+        if (ticks > 0) {
+            TICKS.put(input, ticks);
+        }
+        MOD_INPUTS.add(input);
+    }
+
+    /** Removes every mod smelting recipe (used by hot reload). */
+    public static void clearDynamic() {
+        for (int input : MOD_INPUTS) {
+            RESULTS.remove(input);
+            TICKS.remove(input);
+        }
+        MOD_INPUTS.clear();
     }
 
     /** Burn duration in ticks, or 0 when the item is not a fuel. */

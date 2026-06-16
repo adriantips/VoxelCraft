@@ -5,6 +5,8 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static org.lwjgl.opengl.GL11.GL_NEAREST;
 import static org.lwjgl.opengl.GL11.GL_REPEAT;
@@ -21,6 +23,7 @@ import static org.lwjgl.opengl.GL11.glDeleteTextures;
 import static org.lwjgl.opengl.GL11.glGenTextures;
 import static org.lwjgl.opengl.GL11.glTexImage2D;
 import static org.lwjgl.opengl.GL11.glTexParameteri;
+import static org.lwjgl.opengl.GL11.glTexSubImage2D;
 
 /**
  * All block tiles packed into one 256x256 GL texture, 16x16 pixels per tile,
@@ -192,11 +195,61 @@ public class TextureAtlas {
      */
     public static final int TILE_ARMOR_BASE = 175;
 
+    /**
+     * First atlas slot handed out to mods. Tiles 0-210 are the game's own art;
+     * 211-255 (45 slots) are free for modded block/item textures.
+     */
+    public static final int MOD_TILE_BASE = 211;
+
+    /** Pixels for mod-allocated tiles, slot -> 16x16 ARGB (row-major). */
+    private static final Map<Integer, int[]> DYNAMIC_TILES = new LinkedHashMap<>();
+    private static int nextModTile = MOD_TILE_BASE;
+    /** The single live atlas instance, so tiles added after init can be uploaded. */
+    private static TextureAtlas instance;
+
     private int glTexture;
+
+    /**
+     * Reserves the next free atlas tile for a mod texture.
+     *
+     * @throws IllegalStateException when all 45 mod tiles are taken
+     */
+    public static synchronized int allocTile() {
+        if (nextModTile >= TILES_PER_ROW * TILES_PER_ROW) {
+            throw new IllegalStateException("Atlas full: no free tile (max "
+                    + (TILES_PER_ROW * TILES_PER_ROW - MOD_TILE_BASE) + " mod tiles)");
+        }
+        return nextModTile++;
+    }
+
+    /**
+     * Stores the 16x16 ARGB pixels for a tile (typically one just returned by
+     * {@link #allocTile}). If the atlas is already live on the GL thread, the
+     * tile is uploaded immediately; otherwise {@link #init} blits it.
+     */
+    public static synchronized void setTile(int slot, int[] argb) {
+        DYNAMIC_TILES.put(slot, argb.clone());
+        if (instance != null) {
+            instance.uploadTile(slot, argb);
+        }
+    }
+
+    /** Removes all mod tiles and resets the allocator (used by hot reload). */
+    public static synchronized void clearDynamic() {
+        DYNAMIC_TILES.clear();
+        nextModTile = MOD_TILE_BASE;
+    }
 
     public void init() {
         BufferedImage image = TileTextures.buildAtlas();
         int[] argb = image.getRGB(0, 0, ATLAS_SIZE, ATLAS_SIZE, null, 0, ATLAS_SIZE);
+        // Overlay any mod tiles registered before GL came up.
+        synchronized (TextureAtlas.class) {
+            for (Map.Entry<Integer, int[]> e : DYNAMIC_TILES.entrySet()) {
+                blitTile(argb, e.getKey(), e.getValue());
+            }
+            instance = this;
+        }
         ByteBuffer buffer = MemoryUtil.memAlloc(ATLAS_SIZE * ATLAS_SIZE * 4);
         for (int pixel : argb) {
             buffer.put((byte) ((pixel >> 16) & 0xFF));
@@ -222,6 +275,40 @@ public class TextureAtlas {
 
     public void dispose() {
         glDeleteTextures(glTexture);
+        if (instance == this) {
+            instance = null;
+        }
+    }
+
+    /** Overlays one 16x16 ARGB tile into a row-major atlas pixel array. */
+    private static void blitTile(int[] atlasArgb, int slot, int[] tileArgb) {
+        int ox = (slot % TILES_PER_ROW) * TILE_SIZE;
+        int oy = (slot / TILES_PER_ROW) * TILE_SIZE;
+        for (int py = 0; py < TILE_SIZE; py++) {
+            for (int px = 0; px < TILE_SIZE; px++) {
+                atlasArgb[(oy + py) * ATLAS_SIZE + (ox + px)] = tileArgb[py * TILE_SIZE + px];
+            }
+        }
+    }
+
+    /**
+     * Uploads one tile's pixels into the live GL texture via glTexSubImage2D.
+     * Must run on the GL thread.
+     */
+    public void uploadTile(int slot, int[] tileArgb) {
+        ByteBuffer buf = MemoryUtil.memAlloc(TILE_SIZE * TILE_SIZE * 4);
+        for (int pixel : tileArgb) {
+            buf.put((byte) ((pixel >> 16) & 0xFF));
+            buf.put((byte) ((pixel >> 8) & 0xFF));
+            buf.put((byte) (pixel & 0xFF));
+            buf.put((byte) ((pixel >> 24) & 0xFF));
+        }
+        buf.flip();
+        int ox = (slot % TILES_PER_ROW) * TILE_SIZE;
+        int oy = (slot / TILES_PER_ROW) * TILE_SIZE;
+        glBindTexture(GL_TEXTURE_2D, glTexture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, ox, oy, TILE_SIZE, TILE_SIZE, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+        MemoryUtil.memFree(buf);
     }
 
     /** Atlas tile index for an armor piece of the given tier and slot. */

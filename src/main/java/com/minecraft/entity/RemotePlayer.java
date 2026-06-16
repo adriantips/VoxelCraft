@@ -15,6 +15,12 @@ public class RemotePlayer extends Mob {
     public int heldSlot;
     public com.minecraft.item.ItemStack heldItem = com.minecraft.item.ItemStack.empty();
 
+    /** 64x64 ARGB skin from the server, or null until a Skin packet arrives. */
+    public int[] skinPixels;
+    public boolean slimModel;
+    /** Bumped when the skin changes so the renderer re-uploads the texture. */
+    public int skinVersion;
+
     public RemotePlayer(World world, String name, double x, double y, double z) {
         super(world, Player.WIDTH, Player.HEIGHT, Player.MAX_HEALTH, x, y, z);
         this.name = name;

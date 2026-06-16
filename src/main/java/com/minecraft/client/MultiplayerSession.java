@@ -39,6 +39,9 @@ public final class MultiplayerSession {
     private final Map<Integer, Mob> byId = new java.util.HashMap<>();
     private final Map<Mob, Integer> ids = new IdentityHashMap<>();
     private final List<String> chat = new ArrayList<>();
+    /** Skins decoded before their player spawned, applied on the spawn packet. */
+    private final Map<String, int[]> pendingSkinPixels = new java.util.HashMap<>();
+    private final Map<String, Boolean> pendingSkinSlim = new java.util.HashMap<>();
 
     /** Bridge for the open inventory screen, so the server can drive its cursor. */
     public interface InventoryView {
@@ -131,9 +134,15 @@ public final class MultiplayerSession {
                 world.setBlock(change.x(), change.y(), change.z(), change.blockId(), change.meta());
             }
         } else if (packet instanceof Packets.SpawnPlayer spawn) {
-            addEntity(spawn.entityId(),
-                    new RemotePlayer(world, spawn.name(), spawn.x(), spawn.y(), spawn.z()),
-                    spawn.yaw(), spawn.pitch());
+            RemotePlayer remote = new RemotePlayer(world, spawn.name(),
+                    spawn.x(), spawn.y(), spawn.z());
+            int[] pending = pendingSkinPixels.remove(spawn.name());
+            if (pending != null) {
+                remote.skinPixels = pending;
+                remote.slimModel = Boolean.TRUE.equals(pendingSkinSlim.remove(spawn.name()));
+                remote.skinVersion++;
+            }
+            addEntity(spawn.entityId(), remote, spawn.yaw(), spawn.pitch());
         } else if (packet instanceof Packets.SpawnMob spawn) {
             MobType type = MobType.byId(spawn.mobType());
             if (type != null) {
@@ -181,9 +190,40 @@ public final class MultiplayerSession {
                 remote.heldSlot = held.slot();
                 remote.heldItem = held.item();
             }
+        } else if (packet instanceof Packets.Skin skin) {
+            applySkin(skin);
         } else if (packet instanceof Packets.Chat chatPacket) {
             addChat(chatPacket.message());
         }
+    }
+
+    /**
+     * Decodes another player's skin and applies it to their avatar, or stashes
+     * it until the matching {@code SpawnPlayer} arrives. Invalid PNGs are dropped.
+     */
+    private void applySkin(Packets.Skin skin) {
+        int[] pixels = com.minecraft.texture.SkinStorage.decode(skin.pngBytes());
+        if (pixels == null) {
+            return;
+        }
+        RemotePlayer target = findRemote(skin.username());
+        if (target != null) {
+            target.skinPixels = pixels;
+            target.slimModel = skin.slimModel();
+            target.skinVersion++;
+        } else {
+            pendingSkinPixels.put(skin.username(), pixels);
+            pendingSkinSlim.put(skin.username(), skin.slimModel());
+        }
+    }
+
+    private RemotePlayer findRemote(String name) {
+        for (Mob mob : byId.values()) {
+            if (mob instanceof RemotePlayer remote && remote.name.equals(name)) {
+                return remote;
+            }
+        }
+        return null;
     }
 
     private void addEntity(int id, Mob mob, float yaw, float pitch) {
@@ -241,6 +281,11 @@ public final class MultiplayerSession {
     /** Tells the server which hotbar slot/item is held (for other clients). */
     public void sendHeldItem(int slot, ItemStack item) {
         client.send(new Packets.HeldItem(slot, item));
+    }
+
+    /** Sends our skin to the server (login handshake and on each save). */
+    public void sendSkin(String username, boolean slim, byte[] pngBytes) {
+        client.send(new Packets.Skin(username, slim, pngBytes));
     }
 
     public void disconnect() {

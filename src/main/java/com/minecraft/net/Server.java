@@ -47,6 +47,8 @@ public final class Server {
     private static final int CHUNK_SEND_BUDGET = 8;
     /** Broadcast world time once a second rather than every tick. */
     private static final int TIME_SYNC_INTERVAL = 20;
+    /** Reject skins larger than this; a valid 64x64 RGBA PNG is well under 8 KB. */
+    private static final int MAX_SKIN_BYTES = 16 * 1024;
     private static final double SPAWN_X = 8.5;
     private static final double SPAWN_Z = 8.5;
 
@@ -299,6 +301,8 @@ public final class Server {
             handleDrop(sp, drop);
         } else if (packet instanceof Packets.HeldItem held) {
             handleHeld(sp, held);
+        } else if (packet instanceof Packets.Skin skin) {
+            handleSkin(sp, skin);
         } else if (packet instanceof Packets.Chat chat) {
             String message = chat.message();
             if (message.startsWith("/")) {
@@ -350,6 +354,29 @@ public final class Server {
             }
         }
         sp.send(new Packets.CursorItem(sp.inv.cursor()));
+    }
+
+    /**
+     * Stores a player's skin and rebroadcasts it to everyone who already sees
+     * that avatar. An oversized skin (a corrupt or malicious client) closes the
+     * connection rather than being forwarded.
+     */
+    private void handleSkin(ServerPlayer sp, Packets.Skin skin) {
+        if (skin.pngBytes().length > MAX_SKIN_BYTES) {
+            System.out.println("[server] " + sp.name + " sent an oversized skin ("
+                    + skin.pngBytes().length + " bytes); disconnecting.");
+            sp.send(new Packets.Disconnect("Skin too large"));
+            sp.alive = false;
+            return;
+        }
+        sp.skinBytes = skin.pngBytes();
+        sp.slim = skin.slimModel();
+        Packets.Skin out = new Packets.Skin(sp.name, sp.slim, sp.skinBytes);
+        for (ServerPlayer viewer : players) {
+            if (viewer != sp && viewer.knownEntities.contains(sp.entityId)) {
+                viewer.send(out);
+            }
+        }
     }
 
     /** Records the player's held slot/item and tells nearby viewers. */
@@ -533,6 +560,9 @@ public final class Server {
                                 other.player.yaw, other.player.pitch));
                         viewer.send(new Packets.EntityHeld(other.entityId, other.heldSlot,
                                 other.heldItem));
+                        if (other.skinBytes != null) {
+                            viewer.send(new Packets.Skin(other.name, other.slim, other.skinBytes));
+                        }
                     } else {
                         viewer.send(new Packets.EntityMove(other.entityId,
                                 other.player.x, other.player.y, other.player.z,

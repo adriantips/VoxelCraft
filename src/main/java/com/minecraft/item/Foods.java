@@ -37,7 +37,25 @@ public final class Foods {
         FOODS.put(ItemRegistry.GOLDEN_APPLE, new Food(4, 1.2f));
     }
 
+    private static final java.util.Set<Integer> MOD_IDS = new java.util.LinkedHashSet<>();
+
     private Foods() {
+    }
+
+    // ---- Mod registration ----------------------------------------------------
+
+    /** Registers an edible mod item (used by the mod item registry). */
+    public static void register(int id, Food food) {
+        FOODS.put(id, food);
+        MOD_IDS.add(id);
+    }
+
+    /** Removes every mod food entry (used by hot reload). */
+    public static void clearDynamic() {
+        for (int id : MOD_IDS) {
+            FOODS.remove(id);
+        }
+        MOD_IDS.clear();
     }
 
     /** The nutrition for this item id, or null when it is not edible. */

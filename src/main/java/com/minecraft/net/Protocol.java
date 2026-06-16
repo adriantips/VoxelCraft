@@ -50,6 +50,7 @@ public final class Protocol {
         register(Packets.HeldItem.class, Packets.HeldItem::read);
         // Both directions
         register(Packets.Chat.class, Packets.Chat::read);
+        register(Packets.Skin.class, Packets.Skin::read);
         // S2C
         register(Packets.LoginSuccess.class, Packets.LoginSuccess::read);
         register(Packets.ChunkData.class, Packets.ChunkData::read);

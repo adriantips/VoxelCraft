@@ -23,6 +23,10 @@ public class Options {
     public float musicVolume = 1f;
     /** Cap the frame rate to the monitor refresh; off lets FPS run uncapped. */
     public boolean vsync = true;
+    /** Camera viewpoint ordinal (0 first person, 1 third back, 2 third front). */
+    public int perspective = 0;
+    /** Whether the player's model uses slim (3px) arms. */
+    public boolean slimModel = false;
 
     private final File file;
 
@@ -80,6 +84,8 @@ public class Options {
                         case "masterVolume" -> masterVolume = clampVolume(Float.parseFloat(value));
                         case "musicVolume" -> musicVolume = clampVolume(Float.parseFloat(value));
                         case "vsync" -> vsync = Boolean.parseBoolean(value);
+                        case "perspective" -> perspective = Integer.parseInt(value);
+                        case "slimModel" -> slimModel = Boolean.parseBoolean(value);
                         default -> { /* unknown key, ignore */ }
                     }
                 } catch (NumberFormatException ignored) {
@@ -109,6 +115,10 @@ public class Options {
             out.write("musicVolume=" + musicVolume);
             out.newLine();
             out.write("vsync=" + vsync);
+            out.newLine();
+            out.write("perspective=" + perspective);
+            out.newLine();
+            out.write("slimModel=" + slimModel);
             out.newLine();
         } catch (IOException ignored) {
             // Non-fatal: settings just won't persist this session.

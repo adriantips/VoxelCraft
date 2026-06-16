@@ -153,6 +153,23 @@ public final class Packets {
         }
     }
 
+    /**
+     * Player skin sync (both directions): a client sends its skin on login and
+     * whenever it saves a new one; the server rebroadcasts each player's skin to
+     * everyone else. {@code pngBytes} is a 64x64 RGBA PNG (always under 8 KB).
+     */
+    public record Skin(String username, boolean slimModel, byte[] pngBytes) implements Packet {
+        public void write(DataOutputStream out) throws IOException {
+            out.writeUTF(username);
+            out.writeBoolean(slimModel);
+            writeBytes(out, pngBytes);
+        }
+
+        public static Skin read(DataInputStream in) throws IOException {
+            return new Skin(in.readUTF(), in.readBoolean(), readBytes(in));
+        }
+    }
+
     // ---- S2C ------------------------------------------------------------
 
     /** Accepts a login: assigns the player's entity id and initial state. */

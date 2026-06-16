@@ -5,6 +5,9 @@ import com.minecraft.item.ToolType;
 import com.minecraft.texture.TextureAtlas;
 import com.minecraft.util.Direction;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /**
  * All block definitions. Numeric ids follow Beta-era Minecraft where the
  * block exists there, so save data stays meaningful as more blocks arrive.
@@ -327,5 +330,52 @@ public final class BlockRegistry {
     public static Block get(int id) {
         Block b = BLOCKS[id & 0xFF];
         return b == null ? AIR_BLOCK : b;
+    }
+
+    // ---- Mod registration ----------------------------------------------------
+
+    /** Numeric ids registered by mods, so a hot reload can free them again. */
+    private static final Set<Integer> MOD_IDS = new LinkedHashSet<>();
+
+    /**
+     * Lowest free block id in [1,255], skipping ids already taken by the game or
+     * a previously loaded mod.
+     *
+     * @throws IllegalStateException when no id is free
+     */
+    public static synchronized int allocId() {
+        for (int id = 1; id < BLOCKS.length; id++) {
+            if (BLOCKS[id] == null) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("No free block id (all 256 in use)");
+    }
+
+    /**
+     * Installs a mod block at its (already-allocated) id.
+     *
+     * @throws IllegalStateException if the id is occupied by a non-mod block
+     */
+    public static synchronized Block registerDynamic(Block block) {
+        if (BLOCKS[block.id] != null && !MOD_IDS.contains(block.id)) {
+            throw new IllegalStateException("Block id " + block.id + " already in use");
+        }
+        BLOCKS[block.id] = block;
+        MOD_IDS.add(block.id);
+        return block;
+    }
+
+    /** Removes every mod block, freeing their ids (used by hot reload). */
+    public static synchronized void clearDynamic() {
+        for (int id : MOD_IDS) {
+            BLOCKS[id] = null;
+        }
+        MOD_IDS.clear();
+    }
+
+    /** Ids registered by mods, in registration order. */
+    public static synchronized Set<Integer> modIds() {
+        return new LinkedHashSet<>(MOD_IDS);
     }
 }

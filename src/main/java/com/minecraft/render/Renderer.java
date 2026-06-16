@@ -35,6 +35,7 @@ import static org.lwjgl.opengl.GL11.GL_FLOAT;
 import static org.lwjgl.opengl.GL11.GL_LEQUAL;
 import static org.lwjgl.opengl.GL11.GL_LINES;
 import static org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA;
+import static org.lwjgl.opengl.GL11.GL_SCISSOR_TEST;
 import static org.lwjgl.opengl.GL11.GL_SRC_ALPHA;
 import static org.lwjgl.opengl.GL11.GL_TRIANGLES;
 import static org.lwjgl.opengl.GL11.glBlendFunc;
@@ -46,6 +47,7 @@ import static org.lwjgl.opengl.GL11.glDisable;
 import static org.lwjgl.opengl.GL11.glDrawArrays;
 import static org.lwjgl.opengl.GL11.glEnable;
 import static org.lwjgl.opengl.GL11.glFrontFace;
+import static org.lwjgl.opengl.GL11.glScissor;
 import static org.lwjgl.opengl.GL11.glViewport;
 import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
 import static org.lwjgl.opengl.GL13.glActiveTexture;
@@ -243,6 +245,62 @@ public class Renderer {
     }
 
     /**
+     * Skin editor: a live 3D model preview in the left panel viewport, then the
+     * 2D canvas, tools and color picker on top. The editor owns its own layout
+     * and hit-testing; this only wires the GL model preview and the HUD pass.
+     */
+    public void renderSkinEditor(com.minecraft.gui.SkinEditorScreen editor,
+                                 int width, int height, double mouseX, double mouseY) {
+        glViewport(0, 0, width, height);
+        glClearColor(0.16f, 0.16f, 0.19f, 1f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        int[] vp = editor.previewViewport(width, height);
+        int skinTex = entityRenderer.resolveSkin("local", editor.pixels(), editor.version());
+        renderSkinModel(vp[0], vp[1], vp[2], vp[3], width, height, skinTex, editor.slim(),
+                editor.previewYaw(), editor.previewPitch(), editor.zoom());
+
+        hud.begin(width, height, atlas, font);
+        editor.render(hud, width, height, mouseX, mouseY, skinTex);
+        hud.end();
+    }
+
+    /** Renders the editor's player model into a sub-viewport (top-left coords). */
+    private void renderSkinModel(int px, int py, int pw, int ph, int width, int height,
+                                 int skinTex, boolean slim, float yaw, float pitch, float zoom) {
+        int glY = height - (py + ph);
+        glViewport(px, glY, pw, ph);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(px, glY, pw, ph);
+        glClearColor(0.10f, 0.11f, 0.14f, 1f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        float aspect = ph == 0 ? 1f : (float) pw / ph;
+        Mat4 projection = Mat4.perspective((float) Math.toRadians(40), aspect, 0.05f, 50f);
+        Mat4 view = Mat4.rotationX(pitch).mul(Mat4.translation(0f, -1.0f, -zoom));
+
+        chunkShader.use();
+        chunkShader.setMat4("uProj", projection);
+        chunkShader.setMat4("uView", view);
+        chunkShader.setInt("uTex", 0);
+        chunkShader.setFloat("uFogStart", 1e9f);
+        chunkShader.setFloat("uFogEnd", 2e9f);
+        chunkShader.setFloat("uDayFactor", 1f);
+        chunkShader.setFloat("uMinLight", 1f);
+        chunkShader.setVec3("uFogColor", 0f, 0f, 0f);
+        chunkShader.setVec4("uTint", 1, 1, 1, 0);
+        glActiveTexture(GL_TEXTURE0);
+
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        entityRenderer.renderPlayerPreview(chunkShader, skinTex, slim, yaw);
+        glDisable(GL_BLEND);
+
+        glDisable(GL_SCISSOR_TEST);
+        glViewport(0, 0, width, height);
+    }
+
+    /**
      * Multiplayer chat: the most recent lines stacked bottom-left, plus the
      * in-progress input line (when {@code input} is non-null) on a dark strip.
      */
@@ -369,6 +427,10 @@ public class Renderer {
         glFrontFace(GL_CCW);
 
         entityRenderer.render(chunkShader, world, world.mobs(), world.arrows(), partialTick);
+        // The local player's own avatar is only drawn in the third-person views.
+        if (!player.perspective.isFirstPerson()) {
+            entityRenderer.renderLocalPlayer(chunkShader, world, player, partialTick, handSwing);
+        }
         atlas.bind();
         drawXpOrbs(world, partialTick);
 
@@ -394,11 +456,15 @@ public class Renderer {
                 || anvilScreen.isVisible() || chestScreen.isVisible() || tradeScreen.isVisible();
 
         // First-person held item, drawn on top of the world after a depth clear.
-        if (!anyScreen && heldItem != null && !heldItem.isEmpty()) {
+        // Hidden entirely in the third-person views (the model carries the item).
+        if (!anyScreen && heldItem != null && !heldItem.isEmpty()
+                && player.perspective.isFirstPerson()) {
             drawHand(heldItem, handSwing, bobPhase, bobAmount, eatProgress, width, height);
         }
 
         hud.begin(width, height, atlas, font);
+        // World-space name tags, billboarded in the HUD pass over each avatar.
+        drawNameTags(projection, view, world, player, width, height);
         if (!anyScreen) {
             hud.drawCrosshair(width, height);
         }
@@ -441,6 +507,53 @@ public class Renderer {
                     1f, 0.85f, 0.3f, Math.min(1f, raidAlpha));
         }
         hud.end();
+    }
+
+    /**
+     * Billboard name tags over every other player, plus the local player in the
+     * third-person views. Drawn in the HUD pass by projecting the head position
+     * to screen space, so the labels always face the camera and stay upright.
+     */
+    private void drawNameTags(Mat4 projection, Mat4 view, World world, Player player,
+                              int width, int height) {
+        Mat4 vp = projection.mul(view);
+        for (com.minecraft.entity.Mob mob : world.mobs()) {
+            if (mob instanceof com.minecraft.entity.RemotePlayer remote) {
+                drawNameTag(vp, remote.name, remote.x, remote.y + remote.height + 0.3, remote.z,
+                        width, height);
+            }
+        }
+        if (!player.perspective.isFirstPerson()) {
+            drawNameTag(vp, player.name, player.x, player.y + player.height + 0.3, player.z,
+                    width, height);
+        }
+    }
+
+    /** Projects a world point and draws a shadowed label centred over it. */
+    private void drawNameTag(Mat4 vp, String name, double wx, double wy, double wz,
+                             int width, int height) {
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        float[] m = vp.m;
+        float clipX = (float) (m[0] * wx + m[4] * wy + m[8] * wz + m[12]);
+        float clipY = (float) (m[1] * wx + m[5] * wy + m[9] * wz + m[13]);
+        float clipW = (float) (m[3] * wx + m[7] * wy + m[11] * wz + m[15]);
+        if (clipW <= 0.0001f) {
+            return; // behind the camera
+        }
+        float ndcX = clipX / clipW;
+        float ndcY = clipY / clipW;
+        if (ndcX < -1.3f || ndcX > 1.3f || ndcY < -1.3f || ndcY > 1.3f) {
+            return; // off-screen
+        }
+        float sx = (ndcX * 0.5f + 0.5f) * width;
+        float sy = (1f - (ndcY * 0.5f + 0.5f)) * height;
+        int scale = HudRenderer.guiScale(width, height);
+        float tw = FontTexture.textWidth(name) * scale;
+        hud.colorQuad(sx - tw / 2f - 2 * scale, sy - 2 * scale,
+                tw + 4 * scale, (FontTexture.GLYPH_HEIGHT + 2) * scale, 0f, 0f, 0f, 0.35f);
+        hud.text(name, sx - tw / 2f, sy, scale, 1f, 1f, 1f, 1f);
     }
 
     /** Small banner icons (top-left) for the player's active status effects. */

@@ -64,8 +64,19 @@ disconnect.
 | E | Inventory (Creative menu in Creative mode) |
 | Double-tap Space | Toggle flight (Creative); Space ascend / Shift descend |
 | F3 + F4 | Toggle Survival/Creative |
+| F5 | Cycle camera: first person → third-person back → third-person front |
 | T | Chat (`/gamemode creative\|survival` in singleplayer) |
 | Esc | Open/close pause menu (or close an open inventory; cancel chat) |
+
+### Skin editor
+
+The title screen's **Skin...** button opens an in-game skin editor: a rotating
+3D model preview (drag to orbit, scroll to zoom) beside a 64×64 paint canvas with
+pencil, eraser, flood-fill and eyedropper tools, an X-mirror toggle, an HSV color
+picker with recent swatches, 32-deep undo/redo (Ctrl+Z / Ctrl+Y), and a slim-arm
+(Alex) toggle. Skins save to `skins/<username>.png` (standard PNG, hand-painted —
+no asset files) and load on start; **Import skin** / **Export PNG** use the native
+file dialog. In multiplayer each player's skin is synced to everyone else.
 
 ### Creative mode
 
@@ -84,6 +95,34 @@ returns to the menu. Settings persist in `options.txt`.
 All sound is synthesized at startup (no audio files): positional block
 dig/place and footstep sounds per material, mob voices, hurt/death, explosions
 and UI clicks via OpenAL. Audio disables itself cleanly if no device is found.
+
+## Modding
+
+The game loads mods from a `mods/` directory next to the working dir. A mod is a
+jar with `META-INF/mod.json` (`{"entryClass": "..."}`) whose entry class
+implements `com.minecraft.mod.ModEntry`; `onLoad(ModContext)` registers blocks,
+items, recipes, entities and event handlers against the live game. Each jar gets
+its own class loader, mods are dependency-sorted, and a failing mod is logged and
+skipped rather than crashing the game. In-game, `/mod list` shows loaded mods.
+
+A standalone IDE — the **Minecraft Mod Creator** — lives in the `creator/`
+subproject:
+
+```
+gradle :creator:creatorJar
+java -jar creator/build/libs/minecraft-mod-creator.jar
+```
+
+It is a dark-themed Swing app with a project file tree, an RSyntaxTextArea code
+editor (Java/JSON highlighting, mod-API autocomplete, find/replace), a New Mod
+wizard (blank / block / item / mob templates), a console, a pty4j-backed
+terminal, a Problems panel fed by the compiler, and one-click compile-to-jar
+(`Ctrl+B`) that drops the jar straight into the game's `mods/`. **Run ▶**
+(`Ctrl+R`) compiles the mod and boots the *real* game in-process via
+`GameLauncher`; **Hot Reload** (`Ctrl+Shift+H`) recompiles and swaps the mod
+without restarting the world. (The emulated game opens in its own GLFW window
+rather than drawing into the editor canvas — true in-canvas embedding would need
+the JAWT/lwjgl3-awt bridge, which this project does not depend on.)
 
 ## Status
 

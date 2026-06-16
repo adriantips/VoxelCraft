@@ -4,6 +4,9 @@ import com.minecraft.block.Block;
 import com.minecraft.texture.TextureAtlas;
 import com.minecraft.world.BlockRegistry;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /**
  * All non-block item definitions. Ids follow Beta 1.7.3 so future save data
  * stays meaningful. Ids below 256 are blocks and resolve through
@@ -187,6 +190,47 @@ public final class ItemRegistry {
 
     private static void register(Item item) {
         ITEMS[item.id] = item;
+    }
+
+    // ---- Mod registration ----------------------------------------------------
+
+    /** Numeric ids registered by mods, so a hot reload can free them again. */
+    private static final Set<Integer> MOD_IDS = new LinkedHashSet<>();
+
+    /**
+     * Lowest free item id in [256, {@code ITEMS.length}).
+     *
+     * @throws IllegalStateException when no id is free
+     */
+    public static synchronized int allocId() {
+        for (int id = BLOCK_ID_LIMIT; id < ITEMS.length; id++) {
+            if (ITEMS[id] == null) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("No free item id (all in use)");
+    }
+
+    /**
+     * Installs a mod item at its (already-allocated) id.
+     *
+     * @throws IllegalStateException if the id is occupied by a non-mod item
+     */
+    public static synchronized Item registerDynamic(Item item) {
+        if (ITEMS[item.id] != null && !MOD_IDS.contains(item.id)) {
+            throw new IllegalStateException("Item id " + item.id + " already in use");
+        }
+        ITEMS[item.id] = item;
+        MOD_IDS.add(item.id);
+        return item;
+    }
+
+    /** Removes every mod item, freeing their ids (used by hot reload). */
+    public static synchronized void clearDynamic() {
+        for (int id : MOD_IDS) {
+            ITEMS[id] = null;
+        }
+        MOD_IDS.clear();
     }
 
     /**

@@ -3,3 +3,5 @@ fov=100
 masterVolume=0.3
 musicVolume=1.0
 vsync=true
+perspective=0
+slimModel=false

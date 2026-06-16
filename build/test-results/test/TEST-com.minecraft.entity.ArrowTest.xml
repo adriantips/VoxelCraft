@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.minecraft.entity.ArrowTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:12.983Z" hostname="ADRIANPC" time="0.02">
-  <properties/>
-  <testcase name="arrowDamagesThePlayer()" classname="com.minecraft.entity.ArrowTest" time="0.014"/>
-  <testcase name="arrowSticksIntoBlocks()" classname="com.minecraft.entity.ArrowTest" time="0.004"/>
-  <testcase name="arrowDropsUnderGravity()" classname="com.minecraft.entity.ArrowTest" time="0.001"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

@@ -1,0 +1,80 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'com.minecraft'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+repositories {
+    mavenCentral()
+    // pty4j pulls a transitive 'purejavacomm' that only lives in JetBrains' repo.
+    maven { url 'https://cache-redirector.jetbrains.com/intellij-dependencies' }
+}
+
+ext {
+    lwjglVersion = '3.3.6'
+}
+
+dependencies {
+    // Game classes: the mod API (ModEntry, registries) and the embeddable game.
+    implementation project(':')
+
+    // Code editor + autocomplete (Swing, Apache-licensed).
+    implementation 'com.fifesoft:rsyntaxtextarea:3.4.0'
+    implementation 'com.fifesoft:autocomplete:3.3.1'
+
+    // Cross-platform PTY for the embedded terminal.
+    implementation 'org.jetbrains.pty4j:pty4j:0.12.13'
+
+    // LWJGL — same version as the game, for the in-editor emulator natives.
+    implementation platform("org.lwjgl:lwjgl-bom:${lwjglVersion}")
+    implementation 'org.lwjgl:lwjgl'
+    implementation 'org.lwjgl:lwjgl-glfw'
+    implementation 'org.lwjgl:lwjgl-opengl'
+    implementation 'org.lwjgl:lwjgl-openal'
+    ['natives-windows', 'natives-linux', 'natives-macos', 'natives-macos-arm64'].each { natives ->
+        runtimeOnly "org.lwjgl:lwjgl::$natives"
+        runtimeOnly "org.lwjgl:lwjgl-glfw::$natives"
+        runtimeOnly "org.lwjgl:lwjgl-opengl::$natives"
+        runtimeOnly "org.lwjgl:lwjgl-openal::$natives"
+    }
+}
+
+application {
+    mainClass = 'com.minecraft.creator.ModCreatorApp'
+}
+
+jar {
+    manifest {
+        attributes 'Main-Class': application.mainClass
+    }
+}
+
+// Self-contained launcher: java -jar creator/build/libs/minecraft-mod-creator.jar
+tasks.register('creatorJar', Jar) {
+    group = 'build'
+    description = 'Builds the self-contained mod creator jar.'
+    archiveFileName = 'minecraft-mod-creator.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes 'Main-Class': application.mainClass
+    }
+    from sourceSets.main.output
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    } {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class'
+    }
+}

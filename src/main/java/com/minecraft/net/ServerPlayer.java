@@ -35,6 +35,10 @@ public final class ServerPlayer {
     int heldSlot;
     ItemStack heldItem = ItemStack.empty();
 
+    /** Canonical skin PNG bytes and slim flag, distributed to other clients. */
+    byte[] skinBytes;
+    boolean slim;
+
     volatile boolean alive = true;
     /** Last health value pushed, so we only send on change. */
     int lastSentHealth = Integer.MIN_VALUE;

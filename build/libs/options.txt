@@ -1,5 +1,0 @@
-renderDistance=16
-fov=110
-masterVolume=1.0
-musicVolume=1.0
-vsync=false

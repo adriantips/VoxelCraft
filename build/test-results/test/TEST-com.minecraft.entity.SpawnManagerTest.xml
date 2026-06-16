@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.minecraft.entity.SpawnManagerTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:13.072Z" hostname="ADRIANPC" time="0.759">
-  <properties/>
-  <testcase name="farMobsDespawn()" classname="com.minecraft.entity.SpawnManagerTest" time="0.307"/>
-  <testcase name="noHostilesSpawnAtNoon()" classname="com.minecraft.entity.SpawnManagerTest" time="0.235"/>
-  <testcase name="hostilesSpawnAtNightWithinCapAndOnSolidGround()" classname="com.minecraft.entity.SpawnManagerTest" time="0.216"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

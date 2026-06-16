@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.minecraft.entity.PlayerPhysicsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-06-15T03:38:13.067Z" hostname="ADRIANPC" time="0.003">
-  <properties/>
-  <testcase name="playerFallsAndLandsOnFloor()" classname="com.minecraft.entity.PlayerPhysicsTest" time="0.001"/>
-  <testcase name="wallStopsHorizontalMotion()" classname="com.minecraft.entity.PlayerPhysicsTest" time="0.001"/>
-  <testcase name="jumpLeavesGroundAndReturns()" classname="com.minecraft.entity.PlayerPhysicsTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

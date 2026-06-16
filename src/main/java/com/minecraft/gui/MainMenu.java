@@ -8,12 +8,14 @@ public class MainMenu extends GuiScreen {
 
     public static final String SINGLEPLAYER = "singleplayer";
     public static final String MULTIPLAYER = "multiplayer";
+    public static final String SKIN = "skin";
     public static final String OPTIONS = "options";
     public static final String QUIT = "quit";
 
     public MainMenu() {
         add(SINGLEPLAYER, "Singleplayer");
         add(MULTIPLAYER, "Multiplayer");
+        add(SKIN, "Skin...");
         add(OPTIONS, "Options...");
         add(QUIT, "Quit Game");
     }
@@ -26,11 +28,12 @@ public class MainMenu extends GuiScreen {
     @Override
     protected void layout(int width, int height) {
         int scale = HudRenderer.guiScale(width, height);
-        int top = height / 2 - 32 * scale;
+        int top = height / 2 - 44 * scale;
         place(find(SINGLEPLAYER), width, top, scale);
         place(find(MULTIPLAYER), width, top + 24 * scale, scale);
-        place(find(OPTIONS), width, top + 48 * scale, scale);
-        place(find(QUIT), width, top + 72 * scale, scale);
+        place(find(SKIN), width, top + 48 * scale, scale);
+        place(find(OPTIONS), width, top + 72 * scale, scale);
+        place(find(QUIT), width, top + 96 * scale, scale);
     }
 
     @Override

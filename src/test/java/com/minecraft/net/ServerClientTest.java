@@ -12,7 +12,9 @@ import org.junit.jupiter.api.Timeout;
 
 import java.util.function.Predicate;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -119,6 +121,43 @@ class ServerClientTest {
         assertNotNull(cursor, "expected the new cursor contents");
         assertEquals(BlockRegistry.COBBLESTONE, cursor.cursor().id());
         assertEquals(count, cursor.cursor().count(), "the whole stack is now on the cursor");
+    }
+
+    @Test
+    @Timeout(15)
+    void skinIsDistributedToOtherPlayers() throws Exception {
+        client = Client.connect("127.0.0.1", server.port(), "First");
+        assertNotNull(pollUntil(p -> p instanceof Packets.ChunkData, 5000));
+
+        Client second = Client.connect("127.0.0.1", server.port(), "Second");
+        try {
+            byte[] png = com.minecraft.texture.SkinStorage.encode(
+                    com.minecraft.texture.generated.PlayerSkin.defaultPixels());
+            second.send(new Packets.Skin("Second", true, png));
+
+            Packets.Skin skin = (Packets.Skin) pollUntil(
+                    p -> p instanceof Packets.Skin sk && sk.username().equals("Second"), 5000);
+            assertNotNull(skin, "first client should receive the second player's skin");
+            assertTrue(skin.slimModel(), "the slim flag should survive the round trip");
+            assertArrayEquals(png, skin.pngBytes(), "the skin bytes should be forwarded intact");
+        } finally {
+            second.close();
+        }
+    }
+
+    @Test
+    @Timeout(15)
+    void oversizedSkinDisconnectsClient() throws Exception {
+        client = Client.connect("127.0.0.1", server.port(), "Big");
+        assertNotNull(pollUntil(p -> p instanceof Packets.ChunkData, 5000));
+
+        client.send(new Packets.Skin("Big", false, new byte[20_000]));
+        long deadline = System.currentTimeMillis() + 5000;
+        while (client.isConnected() && System.currentTimeMillis() < deadline) {
+            client.poll();
+            Thread.sleep(5);
+        }
+        assertFalse(client.isConnected(), "server should drop a client sending an oversized skin");
     }
 
     @Test

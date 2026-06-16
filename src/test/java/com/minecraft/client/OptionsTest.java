@@ -63,4 +63,18 @@ class OptionsTest {
         assertEquals(0.3f, loaded.masterVolume, 1e-6);
         assertEquals(0.7f, loaded.musicVolume, 1e-6);
     }
+
+    @Test
+    void perspectiveAndSlimPersist(@TempDir Path dir) {
+        File file = dir.resolve("options.txt").toFile();
+        Options saved = new Options(file);
+        saved.perspective = 2;
+        saved.slimModel = true;
+        saved.save();
+
+        Options loaded = new Options(file);
+        loaded.load();
+        assertEquals(2, loaded.perspective);
+        assertTrue(loaded.slimModel);
+    }
 }

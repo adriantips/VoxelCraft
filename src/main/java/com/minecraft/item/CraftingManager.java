@@ -328,6 +328,30 @@ public final class CraftingManager {
         return null;
     }
 
+    // ---- Mod registration ----------------------------------------------------
+
+    /** Adds a shaped recipe from a mod (rows of single-char keys). */
+    public static void addShaped(Result result, Map<Character, Integer> key, String... rows) {
+        shaped(result, key, rows);
+    }
+
+    /** Adds a shapeless recipe from a mod. */
+    public static void addShapeless(Result result, int... ingredients) {
+        shapeless(result, ingredients);
+    }
+
+    /** Current recipe count; record before loading mods to undo later. */
+    public static int size() {
+        return RECIPES.size();
+    }
+
+    /** Removes recipes added after {@code size} (used by hot reload). */
+    public static void truncate(int size) {
+        while (RECIPES.size() > size) {
+            RECIPES.remove(RECIPES.size() - 1);
+        }
+    }
+
     /** All recipes, in registry order; index equals {@link RecipeEntry#id}. */
     public static List<RecipeEntry> recipes() {
         return RECIPES;

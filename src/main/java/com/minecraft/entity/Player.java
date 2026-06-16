@@ -34,9 +34,27 @@ public class Player extends LivingEntity {
     public final Inventory inventory = new Inventory();
     public int selectedSlot = 0;
 
+    /** Display name, shown on the third-person name tag and over other players. */
+    public String name = "Player";
+
     public GameMode gameMode = GameMode.SURVIVAL;
     /** Whether creative flight is currently engaged. Persists across reloads. */
     public boolean flying;
+
+    /** 64x64 ARGB skin pixels (modern Java UV layout); shared with the editor. */
+    public int[] skinPixels = com.minecraft.texture.generated.PlayerSkin.defaultPixels();
+    /** Slim (3px) arms when true, classic (4px) arms when false. */
+    public boolean slimModel;
+    /** Bumped whenever {@link #skinPixels} changes so the renderer re-uploads. */
+    public int skinVersion;
+    /** Camera viewpoint, cycled with F5. */
+    public PerspectiveMode perspective = PerspectiveMode.FIRST_PERSON;
+    /** Walk-cycle phase and smoothed 0..1 intensity for the third-person model. */
+    public float limbSwing;
+    public float limbSwingAmount;
+    /** Movement flags recorded each tick to pose the third-person model. */
+    public boolean sneaking;
+    public boolean sprinting;
 
     /** Hunger (0-20 half-drumsticks) and hidden saturation reserve. */
     public int hunger = MAX_HUNGER;
@@ -301,9 +319,21 @@ public class Player extends LivingEntity {
         if (sneaking) {
             speedMultiplier = 0.3;
         }
+        this.sneaking = sneaking;
+        this.sprinting = speedMultiplier == SPRINT_MULTIPLIER;
 
         stepPhysics(wishX, wishZ, jumping, speedMultiplier);
         updateHunger(speedMultiplier == SPRINT_MULTIPLIER);
+        updateLimbSwing();
+    }
+
+    /** Advances the walk cycle from horizontal travel, like {@link Mob}. */
+    private void updateLimbSwing() {
+        double dx = x - prevX;
+        double dz = z - prevZ;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        limbSwingAmount += ((float) Math.min(horiz * 4, 1.0) - limbSwingAmount) * 0.4f;
+        limbSwing += (float) horiz * 3f;
     }
 
     /**
@@ -389,6 +419,7 @@ public class Player extends LivingEntity {
         velZ *= FLY_FRICTION;
         velY *= FLY_VERTICAL_FRICTION;
         fallDistance = 0;
+        updateLimbSwing();
         // Landing on the ground while flying drops the flight state, like MC.
         if (onGround) {
             flying = false;

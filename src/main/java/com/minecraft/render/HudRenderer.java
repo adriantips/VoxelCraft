@@ -18,7 +18,9 @@ import static org.lwjgl.opengl.GL11.GL_DEPTH_TEST;
 import static org.lwjgl.opengl.GL11.GL_FLOAT;
 import static org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA;
 import static org.lwjgl.opengl.GL11.GL_SRC_ALPHA;
+import static org.lwjgl.opengl.GL11.GL_TEXTURE_2D;
 import static org.lwjgl.opengl.GL11.GL_TRIANGLES;
+import static org.lwjgl.opengl.GL11.glBindTexture;
 import static org.lwjgl.opengl.GL11.glBlendFunc;
 import static org.lwjgl.opengl.GL11.glDisable;
 import static org.lwjgl.opengl.GL11.glDrawArrays;
@@ -344,6 +346,19 @@ public class HudRenderer {
         shader.setInt("uTextured", 0);
         shader.setVec4("uColor", r, g, b, a);
         drawQuad(x, y, w, h, 0, 0, 0, 0);
+    }
+
+    /**
+     * Draws a quad textured by an arbitrary GL texture filling its whole UV
+     * range (used by the skin editor to blit the live skin onto the canvas).
+     * The next atlas/font draw rebinds, so this is safe to interleave.
+     */
+    public void texQuadExternal(int tex, float x, float y, float w, float h) {
+        glBindTexture(GL_TEXTURE_2D, tex);
+        boundTexture = -1; // force the next atlas/font draw to rebind
+        shader.setInt("uTextured", 1);
+        shader.setVec4("uColor", 1, 1, 1, 1);
+        drawQuad(x, y, w, h, 0, 0, 1, 1);
     }
 
     /** Axis-aligned quad textured with an atlas tile UV rect {u0,v0,u1,v1}. */

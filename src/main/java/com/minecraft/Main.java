@@ -47,9 +47,12 @@ public class Main {
         Dimension startDimension = Dimension.OVERWORLD;
         String worldSlot = null;
         boolean menuSmoke = false;
+        boolean editorSmoke = false;
         boolean serverMode = false;
+        boolean embedded = false;
         int port = 25565;
         String connect = null;
+        String modsDirArg = null;
 
         try {
             for (int i = 0; i < args.length; i++) {
@@ -64,9 +67,12 @@ public class Main {
                     case "--dim" -> startDimension = parseDimension(argValue(args, ++i, "--dim"));
                     case "--world" -> worldSlot = argValue(args, ++i, "--world");
                     case "--menu" -> menuSmoke = true;
+                    case "--skineditor" -> editorSmoke = true;
                     case "--server" -> serverMode = true;
                     case "--port" -> port = Integer.parseInt(argValue(args, ++i, "--port"));
                     case "--connect" -> connect = argValue(args, ++i, "--connect");
+                    case "--embedded" -> embedded = true;
+                    case "--mods" -> modsDirArg = argValue(args, ++i, "--mods");
                     default -> exitWithUsage("Unknown argument: " + args[i]);
                 }
             }
@@ -75,6 +81,10 @@ public class Main {
         }
         if (seed == null) {
             seed = new Random().nextLong();
+        }
+        // Embedded/emulator launch may point the loader at a temp mods dir.
+        if (modsDirArg != null) {
+            com.minecraft.mod.ModLoader.setModsDir(java.nio.file.Paths.get(modsDirArg));
         }
 
         // Headless dedicated server: no window, no GL, no audio.
@@ -95,6 +105,10 @@ public class Main {
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+        // Borderless when launched as an embedded emulator child window.
+        if (embedded) {
+            glfwWindowHint(org.lwjgl.glfw.GLFW.GLFW_DECORATED, GLFW_FALSE);
+        }
 
         long monitor = NULL;
         if (fullscreen) {
@@ -138,7 +152,7 @@ public class Main {
         System.out.println("Welcome, " + username + "!");
         try {
             new Game(window, fbWidth, fbHeight, seed, maxFrames, startTime, startDimension,
-                    worldSlot, menuSmoke, connect, username).run();
+                    worldSlot, menuSmoke, editorSmoke, connect, username).run();
         } finally {
             glfwDestroyWindow(window);
             glfwTerminate();

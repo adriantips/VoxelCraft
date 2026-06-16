@@ -7,6 +7,7 @@ import com.minecraft.block.Block;
 import com.minecraft.block.FurnaceEntity;
 import com.minecraft.entity.GameMode;
 import com.minecraft.entity.Mob;
+import com.minecraft.entity.PerspectiveMode;
 import com.minecraft.entity.Player;
 import com.minecraft.entity.SpawnManager;
 import com.minecraft.gui.CreateWorldScreen;
@@ -16,6 +17,7 @@ import com.minecraft.gui.GuiScreen;
 import com.minecraft.gui.MainMenu;
 import com.minecraft.gui.OptionsScreen;
 import com.minecraft.gui.PauseMenu;
+import com.minecraft.gui.SkinEditorScreen;
 import com.minecraft.gui.WorldSelectScreen;
 import com.minecraft.item.Combat;
 import com.minecraft.item.Enchantments;
@@ -30,6 +32,7 @@ import com.minecraft.item.ToolType;
 import com.minecraft.net.Client;
 import com.minecraft.physics.AABB;
 import com.minecraft.render.Renderer;
+import com.minecraft.texture.SkinStorage;
 import com.minecraft.util.MathUtil;
 import com.minecraft.world.BlockRegistry;
 import com.minecraft.world.Chunk;
@@ -54,12 +57,17 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F3;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F4;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_F5;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_T;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_N;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_S;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_W;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_Y;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_Z;
 import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT;
 import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
 import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT;
@@ -81,7 +89,7 @@ public class Game {
 
     /** Top-level screens the game can be showing. */
     private enum State {
-        MAIN_MENU, WORLD_SELECT, CREATE_WORLD, DIRECT_CONNECT, OPTIONS,
+        MAIN_MENU, WORLD_SELECT, CREATE_WORLD, DIRECT_CONNECT, OPTIONS, SKIN_EDITOR,
         PLAYING, MULTIPLAYER, PAUSED, DEAD
     }
 
@@ -150,6 +158,7 @@ public class Game {
     private final OptionsScreen optionsScreen;
     private final PauseMenu pauseMenu = new PauseMenu();
     private final DeathScreen deathScreen = new DeathScreen();
+    private final SkinEditorScreen skinEditor = new SkinEditorScreen();
 
     // World persistence (rebound per save slot when a world starts).
     private final WorldStorage storage = new WorldStorage(new File("worlds"));
@@ -166,6 +175,12 @@ public class Game {
     private MultiplayerSession session;
     private final String username;
     private final String connectAddress;
+
+    /** The local player's editable skin (modern 64x64 ARGB), shared with players. */
+    private int[] localSkin;
+    private boolean localSlim;
+    /** Bumped whenever the skin changes so the renderer re-uploads its texture. */
+    private int localSkinVersion;
     private boolean chatOpen;
     /** Last hotbar slot reported to the server (held-item sync); -1 = unsent. */
     private int lastHeldSlot = -1;
@@ -200,7 +215,7 @@ public class Game {
 
     public Game(long window, int width, int height, long seed, int maxFrames, long startTime,
                 Dimension startDimension, String startWorldSlot, boolean menuSmoke,
-                String connectAddress, String username) {
+                boolean editorSmoke, String connectAddress, String username) {
         this.window = window;
         this.width = width;
         this.height = height;
@@ -217,12 +232,20 @@ public class Game {
         });
 
         input = new InputHandler(window);
+        // Load mods before the atlas is built so their generated tiles are baked
+        // into the texture on init(); registrations stay if registries are warm.
+        com.minecraft.mod.ModLoader.scan();
         renderer.init();
 
         options = new Options(new File("options.txt"));
         options.load();
         renderDistance = options.renderDistance;
         optionsScreen = new OptionsScreen(options);
+
+        // Load the player's saved skin (or the procedural default) up front so it
+        // is available to the editor on the title screen and to every world.
+        localSkin = SkinStorage.loadOrDefault(this.username);
+        localSlim = options.slimModel;
 
         // Bring up audio and bake every procedural clip. Headless/driverless
         // hosts disable the engine, so the registry calls become no-ops.
@@ -234,6 +257,9 @@ public class Game {
         if (menuSmoke) {
             // Smoke the menu render path without a world.
             enterMainMenu();
+        } else if (editorSmoke) {
+            // Smoke the skin editor render path (3D preview + 2D canvas).
+            enterSkinEditor();
         } else if (connectAddress != null) {
             // Direct boot into a multiplayer session.
             startMultiplayer(connectAddress);
@@ -269,6 +295,7 @@ public class Game {
         world.ensureChunksAround(8, 8, renderDistance, Integer.MAX_VALUE);
         spawnManager = new SpawnManager(this.seed);
         player = new Player(world);
+        applyLocalIdentity(player);
 
         if (level != null) {
             loadPlayer(level);
@@ -413,6 +440,164 @@ public class Game {
         return player.isCreative() ? "Creative" : "Survival";
     }
 
+    // ---- skin editor ----------------------------------------------------
+
+    private void enterSkinEditor() {
+        skinEditor.open(localSkin, localSlim, username, localSkinVersion);
+        state = State.SKIN_EDITOR;
+        input.captureCursor(false);
+    }
+
+    /** Drives the skin editor each frame: tools, painting, undo/redo, dialogs. */
+    private void handleSkinEditorInput() {
+        skinEditor.tick();
+        boolean ctrl = input.isKeyDown(GLFW_KEY_LEFT_CONTROL) || input.isKeyDown(GLFW_KEY_RIGHT_CONTROL);
+        if (skinEditor.isConfirmingReset()) {
+            if (input.consumeKeyPress(GLFW_KEY_Y)) {
+                skinEditor.onConfirmKey(true);
+            } else if (input.consumeKeyPress(GLFW_KEY_N)) {
+                skinEditor.onConfirmKey(false);
+            }
+            input.consumeMouseDelta();
+            input.consumeScroll();
+            return;
+        }
+        if (input.consumeKeyPress(GLFW_KEY_ESCAPE)) {
+            closeSkinEditor();
+            input.consumeMouseDelta();
+            input.consumeScroll();
+            return;
+        }
+        if (ctrl && input.consumeKeyPress(GLFW_KEY_Z)) {
+            if (input.isKeyDown(GLFW_KEY_LEFT_SHIFT)) {
+                skinEditor.redo();
+            } else {
+                skinEditor.undo();
+            }
+        }
+        if (ctrl && input.consumeKeyPress(GLFW_KEY_Y)) {
+            skinEditor.redo();
+        }
+
+        double mxp = input.mouseX();
+        double myp = input.mouseY();
+        if (input.consumeMousePress(GLFW_MOUSE_BUTTON_LEFT)) {
+            String action = skinEditor.onMousePress(0, mxp, myp, width, height);
+            if (action != null) {
+                sound.play2D("random.click", 1f, 1f);
+                dispatchSkinAction(action);
+                input.consumeMouseDelta();
+                input.consumeScroll();
+                return;
+            }
+        }
+        if (input.consumeMousePress(GLFW_MOUSE_BUTTON_RIGHT)) {
+            skinEditor.onMousePress(1, mxp, myp, width, height);
+        }
+        if (input.isMouseDown(GLFW_MOUSE_BUTTON_LEFT) || input.isMouseDown(GLFW_MOUSE_BUTTON_RIGHT)) {
+            skinEditor.onMouseDrag(mxp, myp, width, height);
+        } else {
+            skinEditor.onMouseRelease();
+        }
+        int scroll = input.consumeScroll();
+        if (scroll != 0) {
+            skinEditor.onScroll(scroll, mxp, myp, width, height);
+        }
+        input.consumeMouseDelta();
+    }
+
+    private void dispatchSkinAction(String action) {
+        switch (action) {
+            case SkinEditorScreen.BACK -> closeSkinEditor();
+            case SkinEditorScreen.SAVE -> saveSkin();
+            case SkinEditorScreen.IMPORT -> importSkin();
+            case SkinEditorScreen.EXPORT -> exportSkin();
+            default -> { }
+        }
+    }
+
+    /** Auto-saves and returns to the title screen. */
+    private void closeSkinEditor() {
+        saveSkin();
+        enterMainMenu();
+    }
+
+    /** Writes the skin to disk, refreshes live state, and syncs in multiplayer. */
+    private void saveSkin() {
+        localSlim = skinEditor.slim();
+        localSkinVersion = skinEditor.version();
+        options.slimModel = localSlim;
+        options.save();
+        if (player != null) {
+            player.slimModel = localSlim;
+            player.skinVersion = localSkinVersion;
+        }
+        if (SkinStorage.save(username, localSkin)) {
+            skinEditor.flashSaved();
+            System.out.println("Saved skin to " + SkinStorage.fileFor(username).getPath());
+        } else {
+            skinEditor.showError("Could not save skin.");
+        }
+        if (session != null) {
+            session.sendSkin(username, localSlim, SkinStorage.encode(localSkin));
+        }
+    }
+
+    private void importSkin() {
+        File file = chooseSkinFile("Import Skin", java.awt.FileDialog.LOAD);
+        if (file == null) {
+            return;
+        }
+        int[] loaded = SkinStorage.loadFile(file);
+        if (loaded == null) {
+            skinEditor.showError("Skin must be 64x64 pixels.");
+            return;
+        }
+        skinEditor.replacePixels(loaded);
+        localSkinVersion = skinEditor.version();
+        skinEditor.showInfo("Imported " + file.getName());
+    }
+
+    private void exportSkin() {
+        File file = chooseSkinFile("Export Skin PNG", java.awt.FileDialog.SAVE);
+        if (file == null) {
+            return;
+        }
+        if (!file.getName().toLowerCase().endsWith(".png")) {
+            file = new File(file.getParentFile(), file.getName() + ".png");
+        }
+        if (SkinStorage.writeFile(file, localSkin)) {
+            skinEditor.showInfo("Exported " + file.getName());
+        } else {
+            skinEditor.showError("Export failed.");
+        }
+    }
+
+    /** Native PNG open/save dialog via AWT; null if cancelled or unavailable. */
+    private File chooseSkinFile(String title, int mode) {
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            skinEditor.showError("No file dialog available.");
+            return null;
+        }
+        try {
+            java.awt.FileDialog dialog = new java.awt.FileDialog((java.awt.Frame) null, title, mode);
+            if (mode == java.awt.FileDialog.SAVE) {
+                dialog.setFile(username + ".png");
+            }
+            dialog.setFilenameFilter((dir, name) -> name.toLowerCase().endsWith(".png"));
+            dialog.setVisible(true);
+            String name = dialog.getFile();
+            String dir = dialog.getDirectory();
+            if (name == null || dir == null) {
+                return null;
+            }
+            return new File(dir, name);
+        } catch (Throwable t) {
+            skinEditor.showError("File dialog unavailable.");
+            return null;
+        }
+    }
+
     /** Saves and tears the world down, returning to the title screen. */
     private void exitToTitle() {
         sound.setAmbientLoop(null, 0f);
@@ -470,6 +655,7 @@ public class Game {
         world.ensureChunksAround(8, 8, renderDistance, Integer.MAX_VALUE);
         spawnManager = new SpawnManager(this.seed);
         player = new Player(world);
+        applyLocalIdentity(player);
         player.gameMode = createWorld.gameMode();
         newPlayer(-1, Dimension.OVERWORLD);
         System.out.println("Created world '" + slot + "' (seed " + this.seed
@@ -502,6 +688,9 @@ public class Game {
             lastHeldSlot = -1;
             world = session.world();
             player = session.player();
+            applyLocalIdentity(player);
+            // Announce our skin to the server as part of the login handshake.
+            session.sendSkin(username, localSlim, SkinStorage.encode(localSkin));
             renderer.chunkRenderer().dispose();
             state = State.MULTIPLAYER;
             input.captureCursor(true);
@@ -533,6 +722,57 @@ public class Game {
         sound.setMasterVolume(options.masterVolume);
         // 1 = wait for vertical retrace (cap to refresh), 0 = uncapped.
         glfwSwapInterval(options.vsync ? 1 : 0);
+    }
+
+    /** Stamps the player with the local name, skin and saved perspective. */
+    private void applyLocalIdentity(Player p) {
+        p.name = username;
+        p.skinPixels = localSkin;
+        p.slimModel = localSlim;
+        p.skinVersion = localSkinVersion;
+        p.perspective = PerspectiveMode.byId(options.perspective);
+    }
+
+    /** Cycles the camera viewpoint on F5 and persists the choice. */
+    private void cyclePerspective() {
+        player.perspective = player.perspective.next();
+        options.perspective = player.perspective.ordinal();
+        options.save();
+    }
+
+    /**
+     * Places the camera behind (or, in the front view, ahead of) the player and
+     * raised 1.5 blocks, then pulls it in to the first wall along the way so it
+     * never clips through geometry. The front view faces back at the player.
+     */
+    private void setThirdPersonCamera(double eyeX, double eyeY, double eyeZ,
+                                      double lookX, double lookY, double lookZ) {
+        boolean front = player.perspective == PerspectiveMode.THIRD_PERSON_FRONT;
+        double sign = front ? 1.0 : -1.0;
+        double camX = eyeX + sign * lookX * 4.0;
+        double camY = eyeY + sign * lookY * 4.0 + 1.5;
+        double camZ = eyeZ + sign * lookZ * 4.0;
+
+        double dx = camX - eyeX;
+        double dy = camY - eyeY;
+        double dz = camZ - eyeZ;
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len > 1e-6) {
+            World.RayHit clip = world.raycast(eyeX, eyeY, eyeZ, dx, dy, dz, len);
+            if (clip != null) {
+                double t = Math.max(0.0, clip.t() - 0.1);
+                camX = eyeX + dx / len * t;
+                camY = eyeY + dy / len * t;
+                camZ = eyeZ + dz / len * t;
+            }
+        }
+        if (player.sneaking) {
+            camY -= 0.4;
+        }
+        float tilt = (float) Math.toRadians(10);
+        float camYaw = front ? player.yaw + (float) Math.PI : player.yaw;
+        float camPitch = front ? -(player.pitch + tilt) : player.pitch + tilt;
+        camera.set(camX, camY, camZ, camYaw, camPitch);
     }
 
     // ---- main loop ------------------------------------------------------
@@ -637,6 +877,8 @@ public class Game {
                 render(0f);
                 renderer.renderOverlay(deathScreen, width, height, input.mouseX(), input.mouseY());
             }
+            case SKIN_EDITOR -> renderer.renderSkinEditor(skinEditor, width, height,
+                    input.mouseX(), input.mouseY());
             default -> renderer.renderGui(activeScreen(), width, height,
                     input.mouseX(), input.mouseY());
         }
@@ -645,6 +887,11 @@ public class Game {
     // ---- menu input -----------------------------------------------------
 
     private void handleMenuInput() {
+        if (state == State.SKIN_EDITOR) {
+            handleSkinEditorInput();
+            input.endTick();
+            return;
+        }
         if (state == State.CREATE_WORLD) {
             createWorld.typed(input.consumeTyped(), input.consumeBackspaces());
         } else if (state == State.DIRECT_CONNECT) {
@@ -691,6 +938,7 @@ public class Game {
                 switch (action) {
                     case MainMenu.SINGLEPLAYER -> enterWorldSelect();
                     case MainMenu.MULTIPLAYER -> enterDirectConnect();
+                    case MainMenu.SKIN -> enterSkinEditor();
                     case MainMenu.OPTIONS -> enterOptions(State.MAIN_MENU);
                     case MainMenu.QUIT -> glfwSetWindowShouldClose(window, true);
                     default -> { }
@@ -889,6 +1137,10 @@ public class Game {
                 && input.consumeKeyPress(GLFW_KEY_F4)) {
             toggleGameMode();
         }
+        // F5 cycles first / third-back / third-front camera views.
+        if (input.consumeKeyPress(GLFW_KEY_F5)) {
+            cyclePerspective();
+        }
         if (input.consumeKeyPress(GLFW_KEY_E)) {
             if (!closeScreen()) {
                 if (player.isCreative()) {
@@ -967,6 +1219,8 @@ public class Game {
             input.endTick();
             return;
         }
+        com.minecraft.mod.ModLoader.pollHotReload();
+        com.minecraft.mod.ModEvents.bindWorld(world);
         world.advanceTime();
         world.tickWeather(java.util.List.of(player), true);
         sound.setAmbientLoop("ambient.rain", world.rainStrength() * 0.6f);
@@ -995,6 +1249,7 @@ public class Game {
                 input.isKeyDown(GLFW_KEY_LEFT_SHIFT));
         footsteps();
         player.discoverRecipes();
+        com.minecraft.mod.ModEvents.postPlayerTick(player);
 
         if (world.dimension != Dimension.END) {
             spawnManager.tick(world, player);
@@ -1371,6 +1626,7 @@ public class Game {
                 }
             }
             world.spawnXpOrb(target.x, target.y + 0.5, target.z, target.xpReward());
+            com.minecraft.mod.ModEvents.postMobDeath(target);
             // Felling a pillager captain curses the slayer with Bad Omen.
             if (target instanceof com.minecraft.entity.mob.Pillager pillager && pillager.isCaptain()) {
                 player.addEffect(com.minecraft.entity.StatusEffect.BAD_OMEN, 120000);
@@ -1407,6 +1663,12 @@ public class Game {
             return;
         }
         int brokenMeta = world.getMeta(breakX, breakY, breakZ);
+        // A mod may veto the break; keep the block and pause like a finished dig.
+        if (com.minecraft.mod.ModEvents.postBlockBreak(player, breakX, breakY, breakZ, block.id)) {
+            breakProgress = 0;
+            breakPause = BREAK_PAUSE_TICKS;
+            return;
+        }
         sound.play("dig." + SoundRegistry.digGroup(block.id),
                 breakX + 0.5, breakY + 0.5, breakZ + 0.5, 0.7f, 1f);
         world.setBlock(breakX, breakY, breakZ, BlockRegistry.AIR);
@@ -2086,6 +2348,19 @@ public class Game {
     private void runCommand(String message) {
         String[] parts = message.substring(1).trim().split("\\s+");
         String cmd = parts.length > 0 ? parts[0].toLowerCase() : "";
+        // Give mods first crack at the command; a handled one stops here.
+        String[] args = parts.length > 1 ? java.util.Arrays.copyOfRange(parts, 1, parts.length)
+                : new String[0];
+        com.minecraft.mod.ChatCommandEvent modEvent =
+                com.minecraft.mod.ModEvents.postChatCommand(player, cmd, args);
+        if (modEvent.isHandled()) {
+            if (!modEvent.replyText().isEmpty()) {
+                for (String line : modEvent.replyText().split("\n")) {
+                    addChat(line);
+                }
+            }
+            return;
+        }
         if (cmd.equals("gamemode") || cmd.equals("gm")) {
             GameMode mode = parts.length > 1 ? GameMode.parse(parts[1]) : null;
             if (mode == null) {
@@ -2099,8 +2374,30 @@ public class Game {
             weatherCommand(parts);
         } else if (cmd.equals("time")) {
             timeCommand(parts);
+        } else if (cmd.equals("mod")) {
+            modCommand(args);
         } else {
             addChat("Unknown command: " + cmd);
+        }
+    }
+
+    /** {@code /mod list|enable|disable}. List works; enable/disable are stubs. */
+    private void modCommand(String[] args) {
+        String sub = args.length > 0 ? args[0].toLowerCase() : "list";
+        switch (sub) {
+            case "list" -> {
+                var mods = com.minecraft.mod.ModLoader.loaded();
+                if (mods.isEmpty()) {
+                    addChat("No mods loaded.");
+                } else {
+                    addChat(mods.size() + " mod(s) loaded:");
+                    for (var m : mods) {
+                        addChat(" - " + m.id + " (" + m.name + " v" + m.version + ")");
+                    }
+                }
+            }
+            case "enable", "disable" -> addChat("/mod " + sub + ": not yet implemented");
+            default -> addChat("Usage: /mod <list|enable|disable> [id]");
         }
     }
 
@@ -2331,24 +2628,29 @@ public class Game {
         bobAmount += (intensity - bobAmount) * 0.4f;
         bobPhase += 0.6f;
 
-        double cx = MathUtil.lerp(player.prevX, player.x, partialTick);
-        double cy = MathUtil.lerp(player.prevY, player.y, partialTick) + Player.EYE_HEIGHT;
-        double cz = MathUtil.lerp(player.prevZ, player.z, partialTick);
-        // Sleeping: pull the camera up beside the bed head for a bird's-eye view.
+        double eyeX = MathUtil.lerp(player.prevX, player.x, partialTick);
+        double eyeY = MathUtil.lerp(player.prevY, player.y, partialTick) + Player.EYE_HEIGHT;
+        double eyeZ = MathUtil.lerp(player.prevZ, player.z, partialTick);
+        sound.setListener(eyeX, eyeY, eyeZ, player.yaw, player.pitch);
+
+        // Block targeting always rays from the eye, regardless of the view mode.
+        double cosPitch = Math.cos(player.pitch);
+        double lookX = Math.sin(player.yaw) * cosPitch;
+        double lookY = -Math.sin(player.pitch);
+        double lookZ = -Math.cos(player.yaw) * cosPitch;
+        World.RayHit highlight = world.raycast(eyeX, eyeY, eyeZ, lookX, lookY, lookZ, REACH);
+
+        // Choose the view camera: sleeping bird's-eye, first person, or a third-
+        // person offset (wall-clipped so it never sees through solid blocks).
         if (player.sleeping && sleepBed != null) {
-            cx = sleepBed[0] + 0.5;
-            cy = sleepBed[1] + 2.6;
-            cz = sleepBed[2] + 1.5;
-            camera.set(cx, cy, cz, player.yaw, 0.8f);
+            camera.set(sleepBed[0] + 0.5, sleepBed[1] + 2.6, sleepBed[2] + 1.5, player.yaw, 0.8f);
+        } else if (player.perspective.isFirstPerson()) {
+            camera.set(eyeX, eyeY, eyeZ, player.yaw, player.pitch);
         } else {
-            camera.set(cx, cy, cz, player.yaw, player.pitch);
+            setThirdPersonCamera(eyeX, eyeY, eyeZ, lookX, lookY, lookZ);
         }
-        sound.setListener(cx, cy, cz, player.yaw, player.pitch);
 
         renderer.chunkRenderer().update(world, player.x, player.z, renderDistance);
-
-        double[] dir = camera.forward();
-        World.RayHit highlight = world.raycast(cx, cy, cz, dir[0], dir[1], dir[2], REACH);
 
         // The crack overlay belongs on the block being mined; only show it
         // while the crosshair is still on that block.
